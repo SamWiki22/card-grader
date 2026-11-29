@@ -133,6 +133,18 @@ or create one at console.anthropic.com → API Keys). Each photo costs roughly 1
 - **Sales** page (`/admin/sales`, admins only): today's total, day-by-day revenue and profit, Sam's and Bear/Umer's
   shares (Shared items split 50/50), every sale with its photo, **Undo** (puts the stock back), and CSV export.
 
+### Sealed product and pre-orders
+One-time setup: Supabase → **SQL Editor** → **New query**, paste all of `bb-store/supabase/sealed.sql`, click **Run**
+(safe to run again). Until then the store works as before and the inventory page shows a reminder.
+- In `/admin/store`, sealed items (type Box or Pack) get a **Sealed details** button: product type (Booster Box, Elite Trainer Box,
+  Bundle, Collection, Tin, Blister, Pack, Case), **Pre-order** + release date, **Max per order**, and a **description** (what's inside).
+  The same fields appear in **+ Add cards or sealed** when the type isn't Single.
+- **Pre-orders:** tick Pre-order, set the release date, and set Qty to your expected allocation. Customers pay in full at checkout.
+  Pre-orders check out separately from in-stock items, show a Pre-order badge and release date, and appear under **Pre-orders** in the
+  menu and on the home page. On the release date (Pacific time, or `STORE_TIMEZONE`) the listing turns into a normal in-stock item by itself.
+- Website pre-order sales are logged as "Website pre-order (name)" in Sales, so you know to hold them until release day.
+  If an allocation comes in short, refund those orders in Stripe.
+
 ### Using BB Inventory at the booth alongside the website
 BB Inventory and the website share the same inventory and sales tables in Supabase, so:
 - **Sold at the booth** (BB Inventory → Sell): stock goes down and the item comes off the website once it hits 0.

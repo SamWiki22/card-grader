@@ -22,6 +22,47 @@ export const CATEGORIES = {
 
 export const TYPE_LABEL = { single: "Single", box: "Booster Box", pack: "Pack" };
 
+// Sealed product kinds (items.product_type). `type` is the inventory type it files under.
+export const SEALED_KINDS = [
+  { id: "booster_box", label: "Booster Box", type: "box" },
+  { id: "etb", label: "Elite Trainer Box", type: "box" },
+  { id: "bundle", label: "Booster Bundle", type: "box" },
+  { id: "collection", label: "Collection Box", type: "box" },
+  { id: "tin", label: "Tin", type: "box" },
+  { id: "blister", label: "Blister", type: "box" },
+  { id: "pack", label: "Booster Pack", type: "pack" },
+  { id: "case", label: "Sealed Case", type: "box" },
+  { id: "other", label: "Other Sealed", type: "box" },
+];
+export const KIND_LABEL = Object.fromEntries(SEALED_KINDS.map(k => [k.id, k.label]));
+// Shop filter groups for the Sealed page.
+export const KIND_FAMILIES = [
+  { id: "boxes", label: "Booster Boxes", kinds: ["booster_box"] },
+  { id: "etb", label: "Elite Trainer Boxes", kinds: ["etb"] },
+  { id: "bundles", label: "Bundles & Collections", kinds: ["bundle", "collection", "tin", "blister"] },
+  { id: "packs", label: "Packs", kinds: ["pack"] },
+  { id: "cases", label: "Cases", kinds: ["case"] },
+];
+// Best guess from the name for listings that don't have a kind set yet.
+export function guessKind(name = "", type = "box") {
+  const n = String(name).toLowerCase();
+  if (/elite trainer|\betb\b/.test(n)) return "etb";
+  if (/\bcase\b/.test(n)) return "case";
+  if (/bundle/.test(n)) return "bundle";
+  if (/\btin\b/.test(n)) return "tin";
+  if (/blister|checklane|3-pack|three pack/.test(n)) return "blister";
+  if (/collection|premium|box set|gift/.test(n)) return "collection";
+  if (type === "pack" || /\b(pack|booster)\b/.test(n) && !/box|display|bundle/.test(n)) return "pack";
+  if (/booster box|display|\bbox\b/.test(n)) return "booster_box";
+  return type === "pack" ? "pack" : "other";
+}
+// "2026-12-05" → "Fri, Dec 5, 2026" (dates are calendar days, no time zone shifts).
+export function releaseLabel(d, opts = { weekday: "short", month: "short", day: "numeric", year: "numeric" }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return "";
+  const [y, m, day] = d.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, day)).toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
+}
+
 export const CONDITION_LABEL = {
   NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged",
 };

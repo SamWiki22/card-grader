@@ -22,8 +22,10 @@ export function CartProvider({ children }) {
   const add = useCallback((p, qty = 1) => {
     setLines(prev => {
       const existing = prev.find(l => l.id === p.id);
-      if (existing) return prev.map(l => l.id === p.id ? { ...l, qty: Math.min(p.stock, l.qty + qty) } : l);
-      return [...prev, { id: p.id, name: p.name, set: p.set, price: p.price, stock: p.stock, type: p.type, condition: p.condition, v: p.v, qty: Math.min(p.stock, qty) }];
+      // `stock` on a cart line is the most this shopper may buy: stock, or the per-order limit if lower.
+      const cap = p.cap ?? p.stock;
+      if (existing) return prev.map(l => l.id === p.id ? { ...l, stock: cap, qty: Math.min(cap, l.qty + qty) } : l);
+      return [...prev, { id: p.id, name: p.name, set: p.set, price: p.price, stock: cap, type: p.type, condition: p.condition, v: p.v, preorder: !!p.preorder, releaseDate: p.releaseDate || "", limit: p.limit || 0, qty: Math.min(cap, qty) }];
     });
   }, []);
   const setQty = useCallback((id, qty) => {
@@ -31,13 +33,15 @@ export function CartProvider({ children }) {
   }, []);
   const remove = useCallback(id => setLines(prev => prev.filter(l => l.id !== id)), []);
   const clear = useCallback(() => setLines([]), []);
+  // After a checkout that only covered some lines (e.g. just the pre-orders).
+  const removeMany = useCallback(ids => setLines(prev => prev.filter(l => !ids.includes(l.id))), []);
   const replace = useCallback(next => setLines(next), []);
 
   const count = lines.reduce((s, l) => s + l.qty, 0);
   const subtotal = lines.reduce((s, l) => s + l.qty * l.price, 0);
 
   return (
-    <CartContext.Provider value={{ lines, ready, add, setQty, remove, clear, replace, count, subtotal }}>
+    <CartContext.Provider value={{ lines, ready, add, setQty, remove, removeMany, clear, replace, count, subtotal }}>
       {children}
     </CartContext.Provider>
   );

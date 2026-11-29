@@ -6,7 +6,7 @@ import { packsReady } from "../lib/auth";
 import { packsOverview, getBuybackRules } from "../lib/packs";
 import { GAMES, GAME_LABEL, money, centsToMoney } from "../lib/shared";
 
-export default function Home({ singles, sealed, games, info, packs, rules }) {
+export default function Home({ singles, sealed, preorders, games, info, packs, rules }) {
   const topRate = rules.length ? Math.max(...rules.map(r => r.percent)) : null;
   const lowRate = rules.length ? Math.min(...rules.map(r => r.percent)) : null;
 
@@ -47,6 +47,7 @@ export default function Home({ singles, sealed, games, info, packs, rules }) {
       )}
 
       {/* 2 · Store previews */}
+      {preorders.length > 0 && <Shelf title="Pre-order now" href="/shop?category=sealed&avail=preorder" products={preorders} empty="" />}
       <Shelf title="New singles" href="/shop?category=singles" products={singles} empty="New singles coming soon." />
       <Shelf title="Sealed product" href="/shop?category=sealed" products={sealed} empty="Sealed product coming soon." />
 
@@ -151,7 +152,8 @@ export async function getServerSideProps({ res }) {
   return {
     props: {
       singles: products.filter(p => p.category === "singles").slice(0, 8),
-      sealed: products.filter(p => p.category === "sealed").slice(0, 8),
+      sealed: products.filter(p => p.category === "sealed" && !p.preorder).slice(0, 8),
+      preorders: products.filter(p => p.preorder).sort((a, b) => (a.releaseDate || "9999").localeCompare(b.releaseDate || "9999")).slice(0, 8),
       games: GAMES.filter(g => counts[g.id]).map(g => ({ ...g, count: counts[g.id] })),
       info: shopInfo(),
       packs,

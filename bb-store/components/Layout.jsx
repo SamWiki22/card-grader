@@ -14,7 +14,8 @@ export default function Layout({ title, description, children }) {
   const [teamLogin, setTeamLogin] = useState(false);
   const { pathname, query } = useRouter();
   const fullTitle = title ? `${title} · Bearded Bear TCG` : "Bearded Bear TCG — Singles & Sealed";
-  const active = c => (pathname === "/shop" && query.category === c ? "nav-link active" : "nav-link");
+  const preActive = pathname === "/shop" && query.avail === "preorder";
+  const active = c => (pathname === "/shop" && query.category === c && !preActive ? "nav-link active" : "nav-link");
 
   return (
     <>
@@ -34,6 +35,7 @@ export default function Layout({ title, description, children }) {
             <Link href="/" className={pathname === "/" ? "nav-link active" : "nav-link"}>Home</Link>
             <Link href="/shop?category=singles" className={active("singles")}>Singles</Link>
             <Link href="/shop?category=sealed" className={active("sealed")}>Sealed</Link>
+            <Link href="/shop?category=sealed&avail=preorder" className={preActive ? "nav-link active" : "nav-link"}>Pre-orders</Link>
             <Link href="/packs" className={pathname.startsWith("/packs") ? "nav-link active nav-packs" : "nav-link nav-packs"}>Packs</Link>
             {access.staff && <Link href="/admin/store" className={pathname.startsWith("/admin") ? "nav-link active" : "nav-link"}>{access.admin ? "Admin" : "Inventory"}{me.new_customer_offers ? ` (${me.new_customer_offers})` : ""}</Link>}
             {access.owner && <Link href="/admin/team" className={pathname === "/admin/team" ? "nav-link active" : "nav-link"}>Team</Link>}
