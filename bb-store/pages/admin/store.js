@@ -7,7 +7,8 @@ import TcgPicker from "../../components/TcgPicker";
 import { useMe, postJSON, accessOf } from "../../lib/me";
 import FillNumbers from "../../components/FillNumbers";
 import CombineDuplicates from "../../components/CombineDuplicates";
-import { GAMES, GAME_LABEL, money, bulkFloorCents, RARITY_SUGGESTIONS } from "../../lib/shared";
+import Modal from "../../components/Modal";
+import { GAMES, GAME_LABEL, money, bulkFloorCents, RARITY_SUGGESTIONS, SEALED_KINDS, KIND_LABEL, guessKind, releaseLabel } from "../../lib/shared";
 
 const TYPES = { single: "Single", box: "Box", pack: "Pack" };
 const OWNERS = [{ id: "sam", label: "Sam" }, { id: "bear_umer", label: "Bear / Umer" }, { id: "shared", label: "Shared 50/50" }];
@@ -87,6 +88,7 @@ export default function Inventory() {
   const [busy, setBusy] = useState("");
   const [adding, setAdding] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [sealedReady, setSealedReady] = useState(true); // false until supabase/sealed.sql is run
 
   // Standard bulk prices (C $0.29 · UC $0.59 · R $1; foil C $0.59 · UC $1.19 · R and others $2): preview, confirm, save.
   async function bulkPrices() {
@@ -108,6 +110,7 @@ export default function Inventory() {
     const d = await r.json();
     if (!r.ok) return setDenied(d.error || "Not allowed");
     setItems(d.items);
+    setSealedReady(d.sealed !== false);
   }, []);
   useEffect(() => { if (me.user || me.team) load(); }, [me.user, me.team, load]);
 
@@ -116,7 +119,7 @@ export default function Inventory() {
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
     return items.filter(it =>
       (!game || it.game === game) &&
-      (!type || (type === "sealed" ? it.type !== "single" : it.type === type)) &&
+      (!type || (type === "sealed" ? it.type !== "single" : type === "preorder" ? it.type !== "single" && isPreorder(it) : it.type === type)) &&
       (!owner || (owner === "none" ? !OWNER_LABEL[it.owner] : it.owner === owner)) &&
       (stock === "all" || (stock === "in" ? it.quantity > 0 : it.quantity <= 0)) &&
       terms.every(t => `${it.name} ${it.set_name} ${it.sku}`.toLowerCase().includes(t))
@@ -177,8 +180,9 @@ export default function Inventory() {
         <div className="admin-head">
           <h1 className="page-title">Inventory</h1>
           <span className="admin-links">
+            <Link href="/admin/live" className="btn btn-small btn-ghost-dark">🔴 Whatnot live →</Link>
             <Link href="/admin/offers" className="btn btn-small btn-ghost-dark">Offers{me.new_customer_offers ? ` (${me.new_customer_offers} new)` : ""} →</Link>
-            {accessOf(me).admin && <><Link href="/admin/sales" className="btn btn-small btn-ghost-dark">Sales →</Link> <Link href="/admin/packs" className="btn btn-small btn-ghost-dark">Packs admin →</Link></>}
+            {accessOf(me).admin && <><a href="/api/admin/subscribers" className="btn btn-small btn-ghost-dark">⬇ Newsletter list</a> <Link href="/admin/sales" className="btn btn-small btn-ghost-dark">Sales →</Link> <Link href="/admin/packs" className="btn btn-small btn-ghost-dark">Packs admin →</Link></>}
           </span>
         </div>
         <div className="inv-stats">
@@ -200,11 +204,12 @@ export default function Inventory() {
         )}
 
         {msg && <p className={msg.startsWith("Error") ? "error" : "banner light"}>{msg}</p>}
+        {!sealedReady && <p className="notice">Pre-orders and sealed details (product type, release date, limit, description) are off until you run <code>supabase/sealed.sql</code> once in Supabase → SQL Editor.</p>}
 
         <div className="inv-filters">
           <input className="input" type="search" placeholder="Search name, set, SKU…" value={q} onChange={e => setQ(e.target.value)} />
           <select className="input" value={game} onChange={e => setGame(e.target.value)}><option value="">All games</option>{GAMES.map(g => <option key={g.id} value={g.id}>{g.label}</option>)}</select>
-          <select className="input" value={type} onChange={e => setType(e.target.value)}><option value="">Singles &amp; sealed</option><option value="single">Singles</option><option value="sealed">Sealed</option></select>
+          <select className="input" value={type} onChange={e => setType(e.target.value)}><option value="">Singles &amp; sealed</option><option value="single">Singles</option><option value="sealed">Sealed</option><option value="preorder">Pre-orders</option></select>
           <select className="input" value={owner} onChange={e => setOwner(e.target.value)}><option value="">All owners</option>{OWNERS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}<option value="none">No owner set</option></select>
           <select className="input" value={stock} onChange={e => setStock(e.target.value)}><option value="in">In stock</option><option value="out">Sold out / hidden</option><option value="all">Everything</option></select>
         </div>
@@ -241,7 +246,7 @@ export default function Inventory() {
 // Fast entry: find on TCGplayer (remembers the set) → set qty / condition / owner → Add, repeat.
 function AddPanel({ onClose, onAdded }) {
   const prefs = (() => { try { return JSON.parse(localStorage.getItem(PREFS)) || {}; } catch { return {}; } })();
-  const blank = { type: "single", game: prefs.game || "pokemon", owner: prefs.owner || "", condition: prefs.condition || "NM", name: "", set_name: "", rarity: "", foil: false, quantity: 1, price: "", cost: "", notes: "", photo: "", tcg: null };
+  const blank = { type: "single", game: prefs.game || "pokemon", owner: prefs.owner || "", condition: prefs.condition || "NM", name: "", set_name: "", rarity: "", foil: false, quantity: 1, price: "", cost: "", notes: "", photo: "", tcg: null, product_type: "", preorder: false, release_date: "", max_per_order: "", description: "", market_price: "" };
   const [f, setF] = useState(blank);
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -294,6 +299,7 @@ function AddPanel({ onClose, onAdded }) {
     setF(cur => ({
       ...cur,
       type: t.sealed ? (/\bpack\b/i.test(t.name) && !/box|bundle|case|display/i.test(t.name) ? "pack" : "box") : "single",
+      product_type: t.sealed ? guessKind(t.name, /\bpack\b/i.test(t.name) && !/box|bundle|case|display/i.test(t.name) ? "pack" : "box") : "",
       game: TCG_GAME[t.categoryId] || cur.game,
       condition: t.sealed ? "" : cur.condition || "NM",
       name: t.sealed || !t.number ? t.name : `${t.name} ${t.number}`.replace(/ - (\S+) (\1)$/, " $1"),
@@ -361,6 +367,7 @@ function AddPanel({ onClose, onAdded }) {
             <select className="input" {...bind("owner")} aria-label="Owner"><option value="">Owner…</option>{OWNERS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
           </div>
           {f.type === "single" && <div className="add-row"><RarityInput f={f} setF={setF} /></div>}
+          {f.type !== "single" && <SealedFields f={f} setF={setF} />}
           <div className="add-row">
             <label className="add-num">Qty<input className="input" type="number" min="0" {...bind("quantity")} /></label>
             <label className="add-num">Price $<input className="input" type="number" step="0.01" min="0" {...bind("price")} /></label>
@@ -418,6 +425,8 @@ function ItemCard({ it, selected, onToggle, busy, onRotate, act, onView }) {
   const dirty = Object.keys(f).some(k => String(f[k] ?? "") !== String(orig[k] ?? ""));
   const bind = k => ({ value: f[k] ?? "", onChange: e => setF({ ...f, [k]: e.target.value }) });
   const listed = it.quantity > 0 && Number(it.price) > 0;
+  const [sealedOpen, setSealedOpen] = useState(false);
+  const pre = it.type !== "single" && isPreorder(it);
 
   return (
     <article className={`inv-card${selected ? " picked" : ""}${listed ? "" : " hidden-item"}`}>
@@ -436,7 +445,7 @@ function ItemCard({ it, selected, onToggle, busy, onRotate, act, onView }) {
             <label className="inv-rotate-btn" title="Replace photo" aria-label="Replace photo">{uploading ? "…" : "📷"}<input type="file" accept="image/*" onChange={onPhoto} hidden disabled={uploading} /></label>
           </div>
         )}
-        <span className={`inv-status ${listed ? "on" : ""}`}>{listed ? "Listed" : it.quantity <= 0 ? "Sold out" : "No price"}</span>
+        <span className={`inv-status ${listed ? "on" : ""}${pre ? " pre" : ""}`}>{!listed ? (it.quantity <= 0 ? "Sold out" : "No price") : pre ? "Pre-order" : "Listed"}</span>
       </div>
       <div className="inv-fields">
         <input className="input input-sm" {...bind("name")} aria-label="Name" />
@@ -457,8 +466,14 @@ function ItemCard({ it, selected, onToggle, busy, onRotate, act, onView }) {
         </div>
         <div className="inv-row small muted">
           <span>Cost $<input className="input input-sm num inv-cost" type="number" step="0.01" min="0" {...bind("cost")} aria-label="Cost" /></span>
-          <span>{TYPES[it.type] || it.type}{it.price_source === "tcgplayer" ? " · TCG sync" : ""}</span>
+          <span>{it.type !== "single" ? KIND_LABEL[it.product_type || guessKind(it.name, it.type)] : TYPES[it.type] || it.type}{it.price_source === "tcgplayer" ? " · TCG sync" : ""}</span>
         </div>
+        {it.type !== "single" && (
+          <button className="sealed-details-btn" onClick={() => setSealedOpen(true)}>
+            <span>{pre ? `Pre-order · ${it.release_date ? `releases ${releaseLabel(it.release_date, { month: "short", day: "numeric" })}` : "no date"}` : it.release_date ? `Released ${releaseLabel(it.release_date, { month: "short", day: "numeric", year: "numeric" })}` : "Sealed details"}{Number(it.max_per_order) > 0 ? ` · limit ${it.max_per_order}` : ""}</span>
+            <span aria-hidden="true">Edit →</span>
+          </button>
+        )}
         <div className="inv-actions">
           {dirty
             ? <button className="btn btn-small" onClick={() => act({ action: "update", id: it.id, fields: it.price_source === "tcgplayer" ? { ...f, price: undefined } : f }, `Saved ${f.name}.`)}>Save</button>
@@ -466,7 +481,64 @@ function ItemCard({ it, selected, onToggle, busy, onRotate, act, onView }) {
           <button className="link-button" onClick={() => { if (confirm(`Delete "${it.name}" for good? (To just hide it, set quantity to 0.)`)) act({ action: "delete", id: it.id }, `Deleted ${it.name}.`); }}>Delete</button>
         </div>
       </div>
+      {sealedOpen && <SealedEditor it={it} act={act} onClose={() => setSealedOpen(false)} />}
     </article>
+  );
+}
+
+// A sealed listing counts as a pre-order until its release date (store time zone, close enough here).
+function isPreorder(it) {
+  if (!it.preorder) return false;
+  const d = String(it.release_date || "").slice(0, 10);
+  return !d || d > new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+}
+
+// Sealed details: kind, pre-order + release date, purchase limit, description.
+function SealedFields({ f, setF }) {
+  const bind = k => ({ value: f[k] ?? "", onChange: e => setF({ ...f, [k]: e.target.value }) });
+  const kind = f.product_type || guessKind(f.name, f.type);
+  return (
+    <div className="sealed-fields">
+      <div className="add-row">
+        <label className="add-num">Product type
+          <select className="input" value={kind} onChange={e => { const k = SEALED_KINDS.find(x => x.id === e.target.value); setF({ ...f, product_type: k.id, type: k.type }); }}>
+            {SEALED_KINDS.map(k => <option key={k.id} value={k.id}>{k.label}</option>)}
+          </select>
+        </label>
+        <label className="add-num">Max per order<input className="input" type="number" min="0" placeholder="No limit" {...bind("max_per_order")} /></label>
+        <label className="add-num">Market price $<input className="input" type="number" step="0.01" min="0" placeholder="optional" {...bind("market_price")} /></label>
+      </div>
+      <p className="muted small">Market price shows crossed out next to yours (e.g. TCGplayer market or MSRP), with “Save %”, when yours is lower.</p>
+      <div className="add-row sealed-pre">
+        <label className="check"><input type="checkbox" checked={!!f.preorder} onChange={e => setF({ ...f, preorder: e.target.checked })} /><span><b>Pre-order</b> — charged now, ships on release</span></label>
+        <label className="add-num">{f.preorder ? "Release / ships on" : "Release date (optional)"}<input className="input" type="date" required={!!f.preorder} {...bind("release_date")} /></label>
+      </div>
+      {f.preorder && <p className="muted small">Set Qty to your expected allocation. On the release date it switches to a normal in-stock listing by itself.</p>}
+      <label className="add-num">Description (what’s inside — shown on the product page)
+        <textarea className="input" rows={3} maxLength={2000} placeholder={"e.g. 9 booster packs, 65 card sleeves, 45 Energy cards, player’s guide, dice and condition markers."} {...bind("description")} />
+      </label>
+    </div>
+  );
+}
+
+function SealedEditor({ it, act, onClose }) {
+  const [f, setF] = useState({ name: it.name, type: it.type, product_type: it.product_type || guessKind(it.name, it.type), preorder: !!it.preorder, release_date: it.release_date ? String(it.release_date).slice(0, 10) : "", max_per_order: Number(it.max_per_order) > 0 ? it.max_per_order : "", description: it.description || "", market_price: Number(it.market_price) > 0 ? it.market_price : "" });
+  const [busy, setBusy] = useState(false);
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    const ok = await act({ action: "update", id: it.id, fields: { type: f.type, product_type: f.product_type, preorder: f.preorder, release_date: f.release_date, max_per_order: f.max_per_order, description: f.description, market_price: f.market_price } }, `Saved sealed details for ${it.name}.`);
+    setBusy(false);
+    onClose(); // success or error, the message shows at the top of the page
+    return ok;
+  }
+  return (
+    <Modal title={it.name} onClose={onClose} wide>
+      <form className="stack" onSubmit={save}>
+        <SealedFields f={f} setF={setF} />
+        <button className="btn btn-block" disabled={busy}>{busy ? "Saving…" : "Save sealed details"}</button>
+      </form>
+    </Modal>
   );
 }
 

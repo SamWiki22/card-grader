@@ -1,6 +1,6 @@
 import { stripe } from "../../lib/stripe";
 import { getProductsByIds } from "../../lib/catalog";
-import { GAME_LABEL } from "../../lib/shared";
+import { GAME_LABEL, KIND_LABEL, releaseLabel } from "../../lib/shared";
 import { getOffer, offerPrice } from "../../lib/offers";
 import { shippingConfig, shippingPlan } from "../../lib/shipping";
 import { getUser } from "../../lib/auth";
@@ -43,6 +43,8 @@ export default async function handler(req, res) {
     const p = byId[id];
     if (!p || p.price <= 0 || p.stock <= 0) { problems.push("An item in your cart just sold out."); continue; }
     if (qty > p.stock) { problems.push(`Only ${p.stock} of “${p.name}” left.`); continue; }
+    if (!offer && p.limit > 0 && qty > p.limit) { problems.push(`“${p.name}” is limited to ${p.limit} per order.`); continue; }
+    const date = p.preorder && p.releaseDate ? releaseLabel(p.releaseDate, { month: "short", day: "numeric", year: "numeric" }) : "";
     const unit = offer ? Number(offerPrice(offer)) : Math.round(p.price * 100);
     subtotalCents += unit * qty;
     planLines.push({ type: p.type, priceCents: unit, qty });
@@ -52,14 +54,18 @@ export default async function handler(req, res) {
         currency: "usd",
         unit_amount: unit,
         product_data: {
-          name: p.name,
-          description: [GAME_LABEL[p.game], p.set, p.type === "single" ? p.condition : "Sealed"].filter(Boolean).join(" · ") || undefined,
-          metadata: offer ? { item_id: p.id, offer_id: offer.id } : { item_id: p.id },
+          name: p.preorder ? `PRE-ORDER — ${p.name}` : p.name,
+          description: [p.preorder ? (date ? `Ships on release, ${date}` : "Ships on release") : "", GAME_LABEL[p.game], p.set, p.type === "single" ? p.condition : KIND_LABEL[p.kind] || "Sealed"].filter(Boolean).join(" · ") || undefined,
+          metadata: { item_id: p.id, ...(offer ? { offer_id: offer.id } : {}), ...(p.preorder ? { preorder: "1" } : {}) },
         },
       },
     });
   }
   if (problems.length) return res.status(409).json({ error: `${problems.join(" ")} Refresh your cart and try again.` });
+  // Pre-orders ship on release day, so they're their own order (in-stock items ship right away).
+  const preorders = [...requested.keys()].filter(id => byId[id]?.preorder);
+  if (preorders.length && preorders.length < requested.size) return res.status(409).json({ error: "Pre-orders check out separately from in-stock items — use the separate checkout buttons in your cart." });
+  const isPreorder = preorders.length > 0;
 
   // "Ship my vault cards with this order": every card the shopper holds in their vault.
   let user = null, vaultIds = [];
@@ -88,8 +94,9 @@ export default async function handler(req, res) {
   const origin = process.env.SITE_URL || `https://${req.headers.host}`;
   try {
     const session = await stripe.checkout.sessions.create({
-      ...(offer ? { metadata: { offer_id: offer.id }, customer_email: offer.email } : {}),
-      ...(vaultIds.length ? { metadata: { user_id: user.id, ...vaultMeta }, customer_email: user.email || undefined } : {}),
+      ...(offer ? { metadata: { offer_id: offer.id, ...(isPreorder ? { preorder: "1" } : {}) }, customer_email: offer.email } : {}),
+      ...(vaultIds.length ? { metadata: { user_id: user.id, ...vaultMeta, ...(isPreorder ? { preorder: "1" } : {}) }, customer_email: user.email || undefined } : {}),
+      ...(!offer && !vaultIds.length && isPreorder ? { metadata: { preorder: "1" } } : {}),
       mode: "payment",
       line_items: lineItems,
       // Pickup-only orders (bulk under the shipping minimum) don't need an address.
@@ -97,7 +104,10 @@ export default async function handler(req, res) {
       shipping_options: shippingOptions,
       phone_number_collection: { enabled: true },
       // Where to pick up, shown above the Pay button when pickup is an option.
-      ...(cfg.pickup ? { custom_text: { submit: { message: `Store pickup: ${cfg.pickupName} — ${cfg.pickupAddress}. We'll text you when your order is ready.` } } } : {}),
+      ...(cfg.pickup || isPreorder ? { custom_text: { submit: { message: [
+        isPreorder ? "Pre-order: you're charged now and it ships (or is ready for pickup) on release day. If our allocation comes in short, you get a full refund." : "",
+        cfg.pickup ? `Store pickup: ${cfg.pickupName} — ${cfg.pickupAddress}. We'll text you when your order is ready.` : "",
+      ].filter(Boolean).join(" ") } } } : {}),
       success_url: `${origin}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: offer ? `${origin}/offer/${offer.id}` : `${origin}/cart`,
     });

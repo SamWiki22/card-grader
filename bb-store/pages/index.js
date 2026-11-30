@@ -1,12 +1,14 @@
 import Link from "next/link";
 import Layout from "../components/Layout";
 import ProductCard from "../components/ProductCard";
+import WhatnotSection from "../components/WhatnotSection";
+import { getWhatnot, publicLive } from "../lib/live";
 import { listProducts, shopInfo } from "../lib/catalog";
 import { packsReady } from "../lib/auth";
 import { packsOverview, getBuybackRules } from "../lib/packs";
 import { GAMES, GAME_LABEL, money, centsToMoney } from "../lib/shared";
 
-export default function Home({ singles, sealed, games, info, packs, rules }) {
+export default function Home({ singles, sealed, preorders, games, info, packs, rules, whatnot }) {
   const topRate = rules.length ? Math.max(...rules.map(r => r.percent)) : null;
   const lowRate = rules.length ? Math.min(...rules.map(r => r.percent)) : null;
 
@@ -46,7 +48,34 @@ export default function Home({ singles, sealed, games, info, packs, rules }) {
         <div className="wrap"><div className="notice">Store isn’t connected to inventory yet — add <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> (see README).</div></div>
       )}
 
+      {/* Quick links, like a retailer's category strip */}
+      <nav className="wrap quick-links" aria-label="Quick links">
+        <Link href="/shop?category=sealed&avail=preorder" className="quick-link ql-pre">Pre-orders</Link>
+        <Link href="/shop?category=singles" className="quick-link">New singles</Link>
+        <Link href="/shop?category=sealed" className="quick-link">Sealed</Link>
+        <Link href="/shop?category=sealed&kind=boxes" className="quick-link">Booster boxes</Link>
+        <Link href="/packs" className="quick-link">Virtual packs</Link>
+        <Link href="/sell" className="quick-link">Sell to us</Link>
+        {whatnot?.url && <a href={whatnot.live ? whatnot.link : whatnot.url} target="_blank" rel="noopener noreferrer" className={`quick-link${whatnot.live ? " ql-live" : ""}`}>{whatnot.live ? "● Live on Whatnot" : "Whatnot shows"}</a>}
+      </nav>
+
+      {/* Shop by game */}
+      {games.length > 0 && (
+        <section className="wrap section">
+          <h2>Shop by game</h2>
+          <div className="game-grid">
+            {games.map(g => (
+              <Link key={g.id} href={`/shop?game=${g.id}`} className="game-tile">
+                <span className="game-name">{g.label}</span>
+                <span className="game-count">{g.count} item{g.count === 1 ? "" : "s"}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* 2 · Store previews */}
+      {preorders.length > 0 && <Shelf title="Pre-order now" href="/shop?category=sealed&avail=preorder" products={preorders} empty="" />}
       <Shelf title="New singles" href="/shop?category=singles" products={singles} empty="New singles coming soon." />
       <Shelf title="Sealed product" href="/shop?category=sealed" products={sealed} empty="Sealed product coming soon." />
 
@@ -73,6 +102,9 @@ export default function Home({ singles, sealed, games, info, packs, rules }) {
         </div>
       </section>
 
+      {/* Bear's Whatnot shows */}
+      <WhatnotSection initial={whatnot} />
+
       {/* 4 · Sell to the Bear */}
       <section className="home-band sell-band">
         <div className="wrap section">
@@ -98,20 +130,6 @@ export default function Home({ singles, sealed, games, info, packs, rules }) {
         </div>
       </section>
 
-      {/* 5 · Shop by game */}
-      {games.length > 0 && (
-        <section className="wrap section">
-          <h2>Shop by game</h2>
-          <div className="game-grid">
-            {games.map(g => (
-              <Link key={g.id} href={`/shop?game=${g.id}`} className="game-tile">
-                <span className="game-name">{g.label}</span>
-                <span className="game-count">{g.count} item{g.count === 1 ? "" : "s"}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
     </Layout>
   );
 }
@@ -151,11 +169,13 @@ export async function getServerSideProps({ res }) {
   return {
     props: {
       singles: products.filter(p => p.category === "singles").slice(0, 8),
-      sealed: products.filter(p => p.category === "sealed").slice(0, 8),
+      sealed: products.filter(p => p.category === "sealed" && !p.preorder).slice(0, 8),
+      preorders: products.filter(p => p.preorder).sort((a, b) => (a.releaseDate || "9999").localeCompare(b.releaseDate || "9999")).slice(0, 8),
       games: GAMES.filter(g => counts[g.id]).map(g => ({ ...g, count: counts[g.id] })),
       info: shopInfo(),
       packs,
       rules,
+      whatnot: publicLive(await getWhatnot().catch(() => ({}))),
     },
   };
 }

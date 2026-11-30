@@ -2,7 +2,7 @@ import { randomBytes } from "crypto";
 import { requireStaff } from "../../../lib/auth";
 import { marketCents } from "../../../lib/tcg";
 import { db, selectAll } from "../../../lib/catalog";
-import { bulkFloorCents } from "../../../lib/shared";
+import { bulkFloorCents, SEALED_KINDS } from "../../../lib/shared";
 import { changeQty } from "../../../lib/stock";
 
 // Photos come in as data URLs after rotating in the browser.
@@ -11,8 +11,23 @@ export const config = { api: { bodyParser: { sizeLimit: "6mb" } } };
 // Every column BB Inventory edits, minus the photo blob.
 const COLS = "id,type,game,owner,name,set_name,sku,condition,quantity,cost,price,low_stock,notes,tcg_product_id,price_source,created_at,updated_at";
 const RARITY_COLS = ",rarity,foil";
+const SEALED_COLS = ",product_type,preorder,release_date,max_per_order,description,market_price";
+const SEALED_SQL = "Pre-orders and sealed details need a one-time database update: run supabase/sealed.sql in Supabase (SQL Editor), then try again.";
+const SEALED_KEYS = ["product_type", "preorder", "release_date", "max_per_order", "description", "market_price"];
+const KINDS = SEALED_KINDS.map(k => k.id);
 const NEEDS_SQL = "Rarity needs a one-time database update: run supabase/packs.sql in Supabase (SQL Editor), then try again.";
-const missingColumn = e => e && (e.code === "42703" || e.code === "PGRST204" || /rarity|foil/.test(e.message || "") && /column/.test(e.message || ""));
+const missingColumn = e => e && (e.code === "42703" || e.code === "PGRST204" || /rarity|foil|product_type|preorder|release_date|max_per_order|description|market_price/.test(e.message || "") && /column/.test(e.message || ""));
+const touchesSealed = obj => SEALED_KEYS.some(k => obj && k in obj);
+// Clean a sealed field from the form; undefined = leave it alone.
+function sealedValue(k, v) {
+  if (v === undefined) return undefined;
+  if (k === "product_type") return KINDS.includes(v) ? v : "";
+  if (k === "preorder") return !!v;
+  if (k === "release_date") return /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null;
+  if (k === "max_per_order") return Math.max(0, Math.min(999, Math.round(Number(v) || 0)));
+  if (k === "description") return String(v || "").trim().slice(0, 2000);
+  if (k === "market_price") return Math.max(0, Math.round(Number(v) * 100) / 100 || 0);
+}
 const OWNERS = ["sam", "bear_umer", "shared"];
 const TYPES = ["single", "box", "pack"];
 const EDITABLE = { name: "text", set_name: "text", condition: "text", game: "text", type: "text", owner: "text", notes: "text", sku: "text", quantity: "int", price: "money", cost: "money", rarity: "text", foil: "bool" };
@@ -26,12 +41,14 @@ export default async function handler(req, res) {
 
   if (req.method === "GET") {
     // id breaks ties so cards never jump around; selectAll pages past Supabase's 1,000-row limit.
-    let { data, error } = await selectAll(() => db.from("items").select(COLS + RARITY_COLS).order("created_at", { ascending: false }).order("id"));
-    let rarity = true;
-    // Database not updated yet: still show everything, just without rarity.
-    if (missingColumn(error)) { rarity = false; ({ data, error } = await selectAll(() => db.from("items").select(COLS).order("created_at", { ascending: false }).order("id"))); }
+    const list = cols => selectAll(() => db.from("items").select(cols).order("created_at", { ascending: false }).order("id"));
+    let { data, error } = await list(COLS + RARITY_COLS + SEALED_COLS);
+    let rarity = true, sealed = true;
+    // Database not updated yet: still show everything, just without the newer fields.
+    if (missingColumn(error)) { sealed = false; ({ data, error } = await list(COLS + RARITY_COLS)); }
+    if (missingColumn(error)) { rarity = false; ({ data, error } = await list(COLS)); }
     if (error) { console.error(error); return res.status(500).json({ error: error.message }); }
-    return res.json({ items: data, rarity });
+    return res.json({ items: data, rarity, sealed });
   }
   if (req.method !== "POST") return res.status(405).end();
 
@@ -64,6 +81,8 @@ export default async function handler(req, res) {
         photo: okPhoto ? photo : null,
         ...(String(f.rarity || "").trim() ? { rarity: String(f.rarity).trim().slice(0, 40) } : {}),
         ...(f.foil ? { foil: true } : {}),
+        // Sealed details (kind, pre-order, release date, limit, description).
+        ...(TYPES.includes(f.type) && f.type !== "single" ? Object.fromEntries(SEALED_KEYS.map(k => [k, sealedValue(k, f[k])]).filter(([, v]) => v !== undefined && v !== "" && v !== null && v !== false && v !== 0)) : {}),
         ...(t ? {
           tcg_category_id: Number(t.categoryId), tcg_group_id: Number(t.groupId), tcg_product_id: Number(t.productId),
           tcg_subtype: String(t.subType || "").slice(0, 40) || null,
@@ -80,7 +99,7 @@ export default async function handler(req, res) {
       const floor = row.type === "single" ? bulkFloorCents(row.rarity, row.foil) : 0;
       if (floor && Math.round(row.price * 100) < floor) row.price = floor / 100;
       const { error } = await db.from("items").insert(row);
-      if (missingColumn(error)) return res.status(500).json({ error: NEEDS_SQL });
+      if (missingColumn(error)) return res.status(500).json({ error: touchesSealed(row) ? SEALED_SQL : NEEDS_SQL });
       if (error) { console.error(error); return res.status(500).json({ error: error.message }); }
       return res.json({ ok: true, id: row.id, price: row.price });
     }
@@ -102,6 +121,7 @@ export default async function handler(req, res) {
         else if (k === "owner") patch[k] = OWNERS.includes(v) ? v : "";
         else patch[k] = String(v).trim().slice(0, 200);
       }
+      for (const k of SEALED_KEYS) { const v = sealedValue(k, b.fields?.[k]); if (v !== undefined) patch[k] = v; }
       // Changing rarity/foil/price on a single: keep it at or above the standard bulk rate.
       if ("rarity" in patch || "foil" in patch || "price" in patch) {
         const { data: cur } = await db.from("items").select("type,price,rarity,foil").eq("id", id).maybeSingle();
@@ -112,7 +132,7 @@ export default async function handler(req, res) {
         }
       }
       const { error } = await db.from("items").update(patch).eq("id", id);
-      if (missingColumn(error)) return res.status(500).json({ error: NEEDS_SQL });
+      if (missingColumn(error)) return res.status(500).json({ error: touchesSealed(patch) ? SEALED_SQL : NEEDS_SQL });
       if (error) return res.status(500).json({ error: error.message });
       return res.json({ ok: true });
     }

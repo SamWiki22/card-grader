@@ -133,6 +133,41 @@ or create one at console.anthropic.com → API Keys). Each photo costs roughly 1
 - **Sales** page (`/admin/sales`, admins only): today's total, day-by-day revenue and profit, Sam's and Bear/Umer's
   shares (Shared items split 50/50), every sale with its photo, **Undo** (puts the stock back), and CSV export.
 
+### Sealed product and pre-orders
+One-time setup: Supabase → **SQL Editor** → **New query**, paste all of `bb-store/supabase/sealed.sql`, click **Run**
+(safe to run again). Until then the store works as before and the inventory page shows a reminder.
+- In `/admin/store`, sealed items (type Box or Pack) get a **Sealed details** button: product type (Booster Box, Elite Trainer Box,
+  Bundle, Collection, Tin, Blister, Pack, Case), **Pre-order** + release date, **Max per order**, and a **description** (what's inside).
+  The same fields appear in **+ Add cards or sealed** when the type isn't Single.
+- **Pre-orders:** tick Pre-order, set the release date, and set Qty to your expected allocation. Customers pay in full at checkout.
+  Pre-orders check out separately from in-stock items, show a Pre-order badge and release date, and appear under **Pre-orders** in the
+  menu and on the home page. On the release date (Pacific time, or `STORE_TIMEZONE`) the listing turns into a normal in-stock item by itself.
+- Website pre-order sales are logged as "Website pre-order (name)" in Sales, so you know to hold them until release day.
+  If an allocation comes in short, refund those orders in Stripe.
+
+### Promoting Bear's Whatnot shows
+Uses the same one-time `sealed.sql` step (it also adds a small settings table). Then open **/admin/live**
+(Inventory → **🔴 Whatnot live**), available to anyone with staff access:
+- **Whatnot profile link:** paste Bear's profile (e.g. `https://www.whatnot.com/user/…`). It shows as "Follow Bear on Whatnot" on the
+  home page and in the footer.
+- **Go live on the site:** when a show starts, tap it (optional title and show link). A red **LIVE** banner appears on every page, plus a
+  Live button in the menu and a "Watch now" button on the home page. It turns itself off after the hours you pick, or tap **End live**.
+- **Upcoming shows:** add date, time and title. The next five show on the home page in Pacific time, each linking to Whatnot to set a reminder.
+
+### Store header, footer, policies and newsletter
+- **Contact details in the footer** come from Vercel settings (redeploy after changing): `CONTACT_EMAIL`, `CONTACT_PHONE`
+  (e.g. `(909) 555-0100`), `SUPPORT_HOURS` (e.g. `Mon–Fri 10am–6pm PT`), and social links `INSTAGRAM_URL`, `TIKTOK_URL`,
+  `YOUTUBE_URL`, `FACEBOOK_URL`. Leave any blank to hide it. The top bar's free-shipping amount and pickup location use the
+  shipping settings below.
+- **Policies** live at `/policies/shipping`, `/policies/preorders`, `/policies/returns`, `/policies/privacy` and `/policies/terms`
+  (text in `pages/policies/[slug].js`). Current choices: all sales final (damage or wrong item reported within 3 days with photos),
+  pre-orders paid in full with a locked price, no pre-order cancellations, and a full refund if an allocation comes in short.
+  **Read them before launch** and ask for changes; they aren't legal advice.
+- **Newsletter:** footer signups are saved in Supabase (the `subscribers` table from `sealed.sql`). Admins download the list from
+  Inventory → **⬇ Newsletter list** (CSV for Mailchimp, Klaviyo, Google Sheets, etc.).
+- **Market price:** in a sealed item's **Sealed details**, enter a Market price (TCGplayer market or MSRP). When yours is lower,
+  shoppers see it crossed out with "Save %".
+
 ### Using BB Inventory at the booth alongside the website
 BB Inventory and the website share the same inventory and sales tables in Supabase, so:
 - **Sold at the booth** (BB Inventory → Sell): stock goes down and the item comes off the website once it hits 0.
