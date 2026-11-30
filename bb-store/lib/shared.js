@@ -123,3 +123,9 @@ export function bulkFloorCents(rarity, foil, rates = BULK_RATES) {
   if (foil) return rates[`foil_${c || "other"}`];
   return c ? rates[c] : 0;
 }
+
+// Whatnot show times, always in the store's time zone so server and browser agree.
+export function showTime(iso, opts = { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) {
+  const t = Date.parse(iso);
+  return t ? `${new Date(t).toLocaleString("en-US", { ...opts, timeZone: "America/Los_Angeles" })} PT` : "";
+}

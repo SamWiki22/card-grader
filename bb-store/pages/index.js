@@ -1,12 +1,14 @@
 import Link from "next/link";
 import Layout from "../components/Layout";
 import ProductCard from "../components/ProductCard";
+import WhatnotSection from "../components/WhatnotSection";
+import { getWhatnot, publicLive } from "../lib/live";
 import { listProducts, shopInfo } from "../lib/catalog";
 import { packsReady } from "../lib/auth";
 import { packsOverview, getBuybackRules } from "../lib/packs";
 import { GAMES, GAME_LABEL, money, centsToMoney } from "../lib/shared";
 
-export default function Home({ singles, sealed, preorders, games, info, packs, rules }) {
+export default function Home({ singles, sealed, preorders, games, info, packs, rules, whatnot }) {
   const topRate = rules.length ? Math.max(...rules.map(r => r.percent)) : null;
   const lowRate = rules.length ? Math.min(...rules.map(r => r.percent)) : null;
 
@@ -73,6 +75,9 @@ export default function Home({ singles, sealed, preorders, games, info, packs, r
           )}
         </div>
       </section>
+
+      {/* Bear's Whatnot shows */}
+      <WhatnotSection initial={whatnot} />
 
       {/* 4 · Sell to the Bear */}
       <section className="home-band sell-band">
@@ -158,6 +163,7 @@ export async function getServerSideProps({ res }) {
       info: shopInfo(),
       packs,
       rules,
+      whatnot: publicLive(await getWhatnot().catch(() => ({}))),
     },
   };
 }

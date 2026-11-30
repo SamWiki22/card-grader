@@ -5,3 +5,11 @@ alter table items add column if not exists preorder boolean not null default fal
 alter table items add column if not exists release_date date;                         -- street date; also "ships on" for pre-orders
 alter table items add column if not exists max_per_order integer not null default 0;  -- 0 = no limit
 alter table items add column if not exists description text not null default '';      -- what's inside, shown on the product page
+
+-- Site settings (e.g. Bear's Whatnot link, "live now", upcoming shows). Server-only: no public access.
+create table if not exists site_settings (
+  key text primary key,
+  value jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table site_settings enable row level security;

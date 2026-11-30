@@ -145,6 +145,15 @@ One-time setup: Supabase → **SQL Editor** → **New query**, paste all of `bb-
 - Website pre-order sales are logged as "Website pre-order (name)" in Sales, so you know to hold them until release day.
   If an allocation comes in short, refund those orders in Stripe.
 
+### Promoting Bear's Whatnot shows
+Uses the same one-time `sealed.sql` step (it also adds a small settings table). Then open **/admin/live**
+(Inventory → **🔴 Whatnot live**), available to anyone with staff access:
+- **Whatnot profile link:** paste Bear's profile (e.g. `https://www.whatnot.com/user/…`). It shows as "Follow Bear on Whatnot" on the
+  home page and in the footer.
+- **Go live on the site:** when a show starts, tap it (optional title and show link). A red **LIVE** banner appears on every page, plus a
+  Live button in the menu and a "Watch now" button on the home page. It turns itself off after the hours you pick, or tap **End live**.
+- **Upcoming shows:** add date, time and title. The next five show on the home page in Pacific time, each linking to Whatnot to set a reminder.
+
 ### Using BB Inventory at the booth alongside the website
 BB Inventory and the website share the same inventory and sales tables in Supabase, so:
 - **Sold at the booth** (BB Inventory → Sell): stock goes down and the item comes off the website once it hits 0.

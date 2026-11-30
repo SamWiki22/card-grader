@@ -6,9 +6,11 @@ import { useState } from "react";
 import { useMe, accessOf } from "../lib/me";
 import { centsToMoney } from "../lib/shared";
 import TeamLogin, { secretTap } from "./TeamLogin";
+import LiveBanner, { useLive } from "./LiveBanner";
 
 export default function Layout({ title, description, children }) {
   const { count, ready } = useCart();
+  const live = useLive();
   const me = useMe();
   const access = accessOf(me);
   const [teamLogin, setTeamLogin] = useState(false);
@@ -26,6 +28,7 @@ export default function Layout({ title, description, children }) {
         <meta property="og:image" content="/logo.png" />
       </Head>
       <header className="site-header">
+        <LiveBanner />
         <div className="wrap header-row">
           <Link href="/" className="brand" onClick={e => secretTap(e, () => setTeamLogin(true))}>
             <img src="/logo.png" alt="" width="44" height="44" />
@@ -37,6 +40,7 @@ export default function Layout({ title, description, children }) {
             <Link href="/shop?category=sealed" className={active("sealed")}>Sealed</Link>
             <Link href="/shop?category=sealed&avail=preorder" className={preActive ? "nav-link active" : "nav-link"}>Pre-orders</Link>
             <Link href="/packs" className={pathname.startsWith("/packs") ? "nav-link active nav-packs" : "nav-link nav-packs"}>Packs</Link>
+            {live?.live && <a href={live.link} target="_blank" rel="noopener noreferrer" className="nav-link nav-live"><i />Live</a>}
             {access.staff && <Link href="/admin/store" className={pathname.startsWith("/admin") ? "nav-link active" : "nav-link"}>{access.admin ? "Admin" : "Inventory"}{me.new_customer_offers ? ` (${me.new_customer_offers})` : ""}</Link>}
             {access.owner && <Link href="/admin/team" className={pathname === "/admin/team" ? "nav-link active" : "nav-link"}>Team</Link>}
             {me.team && !me.user && <button className="nav-link link-button" onClick={me.signOut} title={`Signed in as ${me.team.username}`}>Sign out</button>}
@@ -62,6 +66,7 @@ export default function Layout({ title, description, children }) {
             <Link href="/sell">Sell your cards</Link>
             <Link href="/packs/rules">Pack rules &amp; odds</Link>
             <Link href="/cart">Cart</Link>
+            {live?.url && <a href={live.url} target="_blank" rel="noopener noreferrer">Bear on Whatnot ↗</a>}
           </div>
           <div className="muted small">© {new Date().getFullYear()} Bearded Bear TCG</div>
         </div>

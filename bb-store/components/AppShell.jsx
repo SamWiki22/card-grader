@@ -2,6 +2,7 @@ import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useMe } from "../lib/me";
+import LiveBanner from "./LiveBanner";
 
 // App-style shell for the Packs section: dark full-bleed background, centered
 // phone-width column, and a bottom tab bar.
@@ -24,7 +25,7 @@ export default function AppShell({ title, children, bar }) {
         <meta name="description" content="Open Bearded Bear digital packs and pull real graded cards — keep them, ship them, or sell them back instantly." />
       </Head>
       <div className="app-glow" aria-hidden="true" />
-      <main className={`app-main${bar ? " has-bar" : ""}`}>{children}</main>
+      <main className={`app-main${bar ? " has-bar" : ""}`}><LiveBanner compact />{children}</main>
       {bar}
       <nav className="tabbar" aria-label="Packs navigation">
         <div className="tabbar-inner">

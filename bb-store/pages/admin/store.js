@@ -180,6 +180,7 @@ export default function Inventory() {
         <div className="admin-head">
           <h1 className="page-title">Inventory</h1>
           <span className="admin-links">
+            <Link href="/admin/live" className="btn btn-small btn-ghost-dark">🔴 Whatnot live →</Link>
             <Link href="/admin/offers" className="btn btn-small btn-ghost-dark">Offers{me.new_customer_offers ? ` (${me.new_customer_offers} new)` : ""} →</Link>
             {accessOf(me).admin && <><Link href="/admin/sales" className="btn btn-small btn-ghost-dark">Sales →</Link> <Link href="/admin/packs" className="btn btn-small btn-ghost-dark">Packs admin →</Link></>}
           </span>
