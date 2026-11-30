@@ -11,12 +11,12 @@ export const config = { api: { bodyParser: { sizeLimit: "6mb" } } };
 // Every column BB Inventory edits, minus the photo blob.
 const COLS = "id,type,game,owner,name,set_name,sku,condition,quantity,cost,price,low_stock,notes,tcg_product_id,price_source,created_at,updated_at";
 const RARITY_COLS = ",rarity,foil";
-const SEALED_COLS = ",product_type,preorder,release_date,max_per_order,description";
+const SEALED_COLS = ",product_type,preorder,release_date,max_per_order,description,market_price";
 const SEALED_SQL = "Pre-orders and sealed details need a one-time database update: run supabase/sealed.sql in Supabase (SQL Editor), then try again.";
-const SEALED_KEYS = ["product_type", "preorder", "release_date", "max_per_order", "description"];
+const SEALED_KEYS = ["product_type", "preorder", "release_date", "max_per_order", "description", "market_price"];
 const KINDS = SEALED_KINDS.map(k => k.id);
 const NEEDS_SQL = "Rarity needs a one-time database update: run supabase/packs.sql in Supabase (SQL Editor), then try again.";
-const missingColumn = e => e && (e.code === "42703" || e.code === "PGRST204" || /rarity|foil|product_type|preorder|release_date|max_per_order|description/.test(e.message || "") && /column/.test(e.message || ""));
+const missingColumn = e => e && (e.code === "42703" || e.code === "PGRST204" || /rarity|foil|product_type|preorder|release_date|max_per_order|description|market_price/.test(e.message || "") && /column/.test(e.message || ""));
 const touchesSealed = obj => SEALED_KEYS.some(k => obj && k in obj);
 // Clean a sealed field from the form; undefined = leave it alone.
 function sealedValue(k, v) {
@@ -26,6 +26,7 @@ function sealedValue(k, v) {
   if (k === "release_date") return /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null;
   if (k === "max_per_order") return Math.max(0, Math.min(999, Math.round(Number(v) || 0)));
   if (k === "description") return String(v || "").trim().slice(0, 2000);
+  if (k === "market_price") return Math.max(0, Math.round(Number(v) * 100) / 100 || 0);
 }
 const OWNERS = ["sam", "bear_umer", "shared"];
 const TYPES = ["single", "box", "pack"];

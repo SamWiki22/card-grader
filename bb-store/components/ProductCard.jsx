@@ -33,6 +33,7 @@ export default function ProductCard({ product }) {
       <div className="card-foot">
         <div>
           <div className="price">{money(product.price)}</div>
+          {product.market > 0 && <div className="price-market"><s>{money(product.market)}</s> <span className="save">Save {Math.round((1 - product.price / product.market) * 100)}%</span></div>}
           {product.limit > 0
             ? <div className="stock-limit">Limit {product.limit} per order</div>
             : product.stock <= 3 && <div className="stock-low">Only {product.stock} left</div>}

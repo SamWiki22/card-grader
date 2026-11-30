@@ -48,6 +48,32 @@ export default function Home({ singles, sealed, preorders, games, info, packs, r
         <div className="wrap"><div className="notice">Store isn’t connected to inventory yet — add <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> (see README).</div></div>
       )}
 
+      {/* Quick links, like a retailer's category strip */}
+      <nav className="wrap quick-links" aria-label="Quick links">
+        <Link href="/shop?category=sealed&avail=preorder" className="quick-link ql-pre">Pre-orders</Link>
+        <Link href="/shop?category=singles" className="quick-link">New singles</Link>
+        <Link href="/shop?category=sealed" className="quick-link">Sealed</Link>
+        <Link href="/shop?category=sealed&kind=boxes" className="quick-link">Booster boxes</Link>
+        <Link href="/packs" className="quick-link">Virtual packs</Link>
+        <Link href="/sell" className="quick-link">Sell to us</Link>
+        {whatnot?.url && <a href={whatnot.live ? whatnot.link : whatnot.url} target="_blank" rel="noopener noreferrer" className={`quick-link${whatnot.live ? " ql-live" : ""}`}>{whatnot.live ? "● Live on Whatnot" : "Whatnot shows"}</a>}
+      </nav>
+
+      {/* Shop by game */}
+      {games.length > 0 && (
+        <section className="wrap section">
+          <h2>Shop by game</h2>
+          <div className="game-grid">
+            {games.map(g => (
+              <Link key={g.id} href={`/shop?game=${g.id}`} className="game-tile">
+                <span className="game-name">{g.label}</span>
+                <span className="game-count">{g.count} item{g.count === 1 ? "" : "s"}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* 2 · Store previews */}
       {preorders.length > 0 && <Shelf title="Pre-order now" href="/shop?category=sealed&avail=preorder" products={preorders} empty="" />}
       <Shelf title="New singles" href="/shop?category=singles" products={singles} empty="New singles coming soon." />
@@ -104,20 +130,6 @@ export default function Home({ singles, sealed, preorders, games, info, packs, r
         </div>
       </section>
 
-      {/* 5 · Shop by game */}
-      {games.length > 0 && (
-        <section className="wrap section">
-          <h2>Shop by game</h2>
-          <div className="game-grid">
-            {games.map(g => (
-              <Link key={g.id} href={`/shop?game=${g.id}`} className="game-tile">
-                <span className="game-name">{g.label}</span>
-                <span className="game-count">{g.count} item{g.count === 1 ? "" : "s"}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
     </Layout>
   );
 }

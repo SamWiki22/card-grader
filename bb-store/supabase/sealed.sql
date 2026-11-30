@@ -13,3 +13,14 @@ create table if not exists site_settings (
   updated_at timestamptz not null default now()
 );
 alter table site_settings enable row level security;
+
+-- Newsletter signups from the footer. Server-only: no public access.
+create table if not exists subscribers (
+  email text primary key,
+  source text not null default 'footer',
+  created_at timestamptz not null default now()
+);
+alter table subscribers enable row level security;
+
+-- "Market price" shown next to your price on sealed items (0 = don't show).
+alter table items add column if not exists market_price numeric not null default 0;

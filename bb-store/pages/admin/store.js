@@ -182,7 +182,7 @@ export default function Inventory() {
           <span className="admin-links">
             <Link href="/admin/live" className="btn btn-small btn-ghost-dark">🔴 Whatnot live →</Link>
             <Link href="/admin/offers" className="btn btn-small btn-ghost-dark">Offers{me.new_customer_offers ? ` (${me.new_customer_offers} new)` : ""} →</Link>
-            {accessOf(me).admin && <><Link href="/admin/sales" className="btn btn-small btn-ghost-dark">Sales →</Link> <Link href="/admin/packs" className="btn btn-small btn-ghost-dark">Packs admin →</Link></>}
+            {accessOf(me).admin && <><a href="/api/admin/subscribers" className="btn btn-small btn-ghost-dark">⬇ Newsletter list</a> <Link href="/admin/sales" className="btn btn-small btn-ghost-dark">Sales →</Link> <Link href="/admin/packs" className="btn btn-small btn-ghost-dark">Packs admin →</Link></>}
           </span>
         </div>
         <div className="inv-stats">
@@ -246,7 +246,7 @@ export default function Inventory() {
 // Fast entry: find on TCGplayer (remembers the set) → set qty / condition / owner → Add, repeat.
 function AddPanel({ onClose, onAdded }) {
   const prefs = (() => { try { return JSON.parse(localStorage.getItem(PREFS)) || {}; } catch { return {}; } })();
-  const blank = { type: "single", game: prefs.game || "pokemon", owner: prefs.owner || "", condition: prefs.condition || "NM", name: "", set_name: "", rarity: "", foil: false, quantity: 1, price: "", cost: "", notes: "", photo: "", tcg: null, product_type: "", preorder: false, release_date: "", max_per_order: "", description: "" };
+  const blank = { type: "single", game: prefs.game || "pokemon", owner: prefs.owner || "", condition: prefs.condition || "NM", name: "", set_name: "", rarity: "", foil: false, quantity: 1, price: "", cost: "", notes: "", photo: "", tcg: null, product_type: "", preorder: false, release_date: "", max_per_order: "", description: "", market_price: "" };
   const [f, setF] = useState(blank);
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -506,7 +506,9 @@ function SealedFields({ f, setF }) {
           </select>
         </label>
         <label className="add-num">Max per order<input className="input" type="number" min="0" placeholder="No limit" {...bind("max_per_order")} /></label>
+        <label className="add-num">Market price $<input className="input" type="number" step="0.01" min="0" placeholder="optional" {...bind("market_price")} /></label>
       </div>
+      <p className="muted small">Market price shows crossed out next to yours (e.g. TCGplayer market or MSRP), with “Save %”, when yours is lower.</p>
       <div className="add-row sealed-pre">
         <label className="check"><input type="checkbox" checked={!!f.preorder} onChange={e => setF({ ...f, preorder: e.target.checked })} /><span><b>Pre-order</b> — charged now, ships on release</span></label>
         <label className="add-num">{f.preorder ? "Release / ships on" : "Release date (optional)"}<input className="input" type="date" required={!!f.preorder} {...bind("release_date")} /></label>
@@ -520,12 +522,12 @@ function SealedFields({ f, setF }) {
 }
 
 function SealedEditor({ it, act, onClose }) {
-  const [f, setF] = useState({ name: it.name, type: it.type, product_type: it.product_type || guessKind(it.name, it.type), preorder: !!it.preorder, release_date: it.release_date ? String(it.release_date).slice(0, 10) : "", max_per_order: Number(it.max_per_order) > 0 ? it.max_per_order : "", description: it.description || "" });
+  const [f, setF] = useState({ name: it.name, type: it.type, product_type: it.product_type || guessKind(it.name, it.type), preorder: !!it.preorder, release_date: it.release_date ? String(it.release_date).slice(0, 10) : "", max_per_order: Number(it.max_per_order) > 0 ? it.max_per_order : "", description: it.description || "", market_price: Number(it.market_price) > 0 ? it.market_price : "" });
   const [busy, setBusy] = useState(false);
   async function save(e) {
     e.preventDefault();
     setBusy(true);
-    const ok = await act({ action: "update", id: it.id, fields: { type: f.type, product_type: f.product_type, preorder: f.preorder, release_date: f.release_date, max_per_order: f.max_per_order, description: f.description } }, `Saved sealed details for ${it.name}.`);
+    const ok = await act({ action: "update", id: it.id, fields: { type: f.type, product_type: f.product_type, preorder: f.preorder, release_date: f.release_date, max_per_order: f.max_per_order, description: f.description, market_price: f.market_price } }, `Saved sealed details for ${it.name}.`);
     setBusy(false);
     onClose(); // success or error, the message shows at the top of the page
     return ok;

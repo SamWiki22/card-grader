@@ -57,7 +57,15 @@ export default function ProductPage({ product, info }) {
                 </div>
               </div>
             )}
-            <div className="product-price">{money(product.price)}</div>
+            <div className="price-block">
+              <div className="product-price">{money(product.price)}</div>
+              {product.market > 0 && (
+                <div className="price-compare">
+                  <span>Market price <s>{money(product.market)}</s></span>
+                  <span className="save">You save {money(product.market - product.price)} ({Math.round((1 - product.price / product.market) * 100)}%)</span>
+                </div>
+              )}
+            </div>
             <dl className="specs">
               {sealed && <><dt>Product</dt><dd>{kind}</dd></>}
               {product.set && <><dt>Set</dt><dd>{product.set}</dd></>}
@@ -92,6 +100,35 @@ export default function ProductPage({ product, info }) {
               </ul>
             )}
             {!soldOut && !pre && <OfferForm product={product} />}
+            <div className="info-blocks">
+              <details className="info-block">
+                <summary>Shipping &amp; pickup</summary>
+                <ul>
+                  {info.freeShippingMin > 0 && <li>Free tracked shipping on orders over {money(info.freeShippingMin)}.</li>}
+                  {info.shipping && <li>Otherwise tracked shipping is {money(info.shipping.trackedCents / 100)}{sealed ? `, or ${money(info.shipping.boxCents / 100)} for orders with a box` : ""}. You’ll get tracking by email when it ships.</li>}
+                  {info.shipping?.pickup && <li>Free local pickup at {info.shipping.pickupName} ({info.shipping.pickupAddress}). Choose it at checkout and we’ll text you when it’s ready.</li>}
+                </ul>
+                <Link href="/policies/shipping" className="text-link small">Shipping policy →</Link>
+              </details>
+              {pre && (
+                <details className="info-block" open>
+                  <summary>Pre-order terms</summary>
+                  <ul>
+                    <li>You’re charged in full at checkout. Your price is locked: it won’t go up or down.</li>
+                    <li>Ships (or is ready for pickup) on release day{releaseShort ? `, ${releaseShort}` : ""}. Release dates are set by the publisher and can move.</li>
+                    <li>Pre-orders check out separately from in-stock items, so nothing you’ve ordered waits on a release.</li>
+                    <li>Pre-order sales are final. If our allocation comes in short, we refund you in full.</li>
+                  </ul>
+                  <Link href="/policies/preorders" className="text-link small">Order &amp; pre-order policy →</Link>
+                </details>
+              )}
+              <details className="info-block">
+                <summary>Returns</summary>
+                <p>All sales are final because card prices change daily. If something arrives damaged or isn’t what you ordered, email us within 3 days of delivery with photos and we’ll make it right.</p>
+                <Link href="/policies/returns" className="text-link small">Refund policy →</Link>
+              </details>
+            </div>
+            <ShareButton name={product.name} />
           </div>
         </div>
         {product.description && (
@@ -111,4 +148,17 @@ export async function getServerSideProps({ params, res }) {
   if (!product || product.price <= 0) return { notFound: true };
   res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=300");
   return { props: { product, info: shopInfo() } };
+}
+
+// Share via the phone's share sheet, or copy the link on desktop.
+function ShareButton({ name }) {
+  const [copied, setCopied] = useState(false);
+  async function share() {
+    const url = window.location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: name, url });
+      else { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+    } catch {}
+  }
+  return <button type="button" className="share-btn" onClick={share}>{copied ? "Link copied ✓" : "Share ↗"}</button>;
 }

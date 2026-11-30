@@ -30,7 +30,7 @@ const GAME_KEYWORDS = {
 // Public columns only: cost, owner, notes, sku and low_stock never leave the server.
 const PUBLIC_COLUMNS = "id,type,game,name,set_name,condition,quantity,price,created_at,updated_at";
 // Sealed details from supabase/sealed.sql. Until that's run, queries fall back to the base columns.
-const SEALED_COLUMNS = ",product_type,preorder,release_date,max_per_order";
+const SEALED_COLUMNS = ",product_type,preorder,release_date,max_per_order,market_price";
 const missingColumn = e => e && (e.code === "42703" || e.code === "PGRST204" || /column/i.test(e.message || "") && /does not exist|could not find/i.test(e.message || ""));
 async function withSealed(run, extra = SEALED_COLUMNS) {
   const r = await run(PUBLIC_COLUMNS + extra);
@@ -65,7 +65,7 @@ export function toProduct(row) {
 }
 
 function sealedFields(row) {
-  if (row.type === "single") return { kind: "", preorder: false, releaseDate: "", limit: 0, cap: Math.max(0, row.quantity || 0) };
+  if (row.type === "single") return { kind: "", preorder: false, releaseDate: "", limit: 0, market: 0, cap: Math.max(0, row.quantity || 0) };
   const releaseDate = /^\d{4}-\d{2}-\d{2}/.test(row.release_date || "") ? String(row.release_date).slice(0, 10) : "";
   const limit = Math.max(0, Math.round(Number(row.max_per_order) || 0));
   const stock = Math.max(0, row.quantity || 0);
@@ -77,6 +77,8 @@ function sealedFields(row) {
     limit,
     // Most one shopper can put in a cart.
     cap: limit ? Math.min(stock, limit) : stock,
+    // "Market price" shown crossed out next to ours, only when ours is lower.
+    market: Number(row.market_price) > Number(row.price) ? Math.round(Number(row.market_price) * 100) / 100 : 0,
     ...(row.description ? { description: String(row.description) } : {}),
   };
 }
