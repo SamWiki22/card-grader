@@ -67,7 +67,8 @@ export default async function handler(req, res) {
         quantity: qty,
         price: (line.price?.unit_amount || 0) / 100,
         total: (line.amount_total || 0) / 100,
-        sold_by: `${pickup ? "Website pickup" : "Website"} (${buyer})`,
+        // Pre-orders are tagged so you know to hold them until release day.
+        sold_by: `${pickup ? "Website pickup" : "Website"}${line.price?.product?.metadata?.preorder ? " pre-order" : ""} (${buyer})`,
         thumbnail: null,
       });
       if (saleError?.code === "23505") continue;

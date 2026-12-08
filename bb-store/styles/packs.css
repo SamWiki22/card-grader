@@ -450,3 +450,14 @@
 .add-photo-wrap, .photo-box-wrap { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
 .photo-lib { cursor: pointer; text-align: center; color: var(--teal-hi, var(--teal)); font-weight: 700; padding: 4px 0; }
 .inv-fromphotos { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); z-index: 2; white-space: nowrap; cursor: pointer; font-size: 11px; font-weight: 700; color: var(--teal-hi, var(--teal)); padding: 4px 8px; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; border-radius: 999px; border: 1px solid rgba(79,195,182,.45); background: rgba(7,11,22,.85); }
+
+/* Inventory: sealed details (kind, pre-order, release date, limit, description) */
+.sealed-fields { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; border: 1px solid rgba(138,125,255,.3); background: rgba(138,125,255,.06); }
+.sealed-fields textarea.input { resize: vertical; min-height: 80px; line-height: 1.45; }
+.sealed-pre { align-items: flex-end; flex-wrap: wrap; }
+.sealed-pre .check { flex: 1 1 200px; padding-bottom: 10px; }
+.sealed-pre .add-num { flex: 1 1 160px; }
+.inv-status.pre { border-color: rgba(138,125,255,.6); color: #c3b9ff; }
+.sealed-details-btn { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px dashed rgba(138,125,255,.45); background: rgba(138,125,255,.06); color: #c3b9ff; font-size: 13px; font-weight: 600; text-align: left; }
+.sealed-details-btn:hover { border-style: solid; }
+.sealed-details-btn span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -4,8 +4,14 @@ import Layout from "../components/Layout";
 import { useCart } from "../lib/cart";
 
 export default function Success() {
-  const { clear, ready } = useCart();
-  useEffect(() => { if (ready) clear(); }, [ready, clear]);
+  const { clear, removeMany, ready } = useCart();
+  useEffect(() => {
+    if (!ready) return;
+    // A split checkout (in-stock vs pre-orders) only removes what was just paid for.
+    let ids = null;
+    try { ids = JSON.parse(sessionStorage.getItem("bb-checkout-ids")); sessionStorage.removeItem("bb-checkout-ids"); } catch {}
+    if (Array.isArray(ids) && ids.length) removeMany(ids); else clear();
+  }, [ready, clear, removeMany]);
   return (
     <Layout title="Thank you">
       <section className="wrap section empty">
